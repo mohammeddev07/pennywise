@@ -11,7 +11,7 @@ boundary to burst across.
 | Global | whole backend            | In memory (single instance) | 200      | 50/s   |
 
 The caller's own bucket is checked first, so a flooding caller cannot drain the global bucket with
-rejected requests. Global numbers are an estimate for Render's free tier with a three-connection
+rejected requests. Global numbers are an estimate for Render's free tier with a five-connection
 database pool and have not been load-tested.
 
 ## Costs

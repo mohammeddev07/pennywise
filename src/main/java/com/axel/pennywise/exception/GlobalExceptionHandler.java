@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.exc.InvalidNullException;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import java.sql.SQLException;
 import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.LinkedHashMap;
@@ -12,7 +13,10 @@ import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -35,6 +39,9 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+  private static final String UNIQUE_VIOLATION = "23505";
+  private static final String UNSTORABLE_CHARACTER = "22021";
+
   @ExceptionHandler({
     CannotCreateTransactionException.class,
     DataAccessResourceFailureException.class
@@ -44,6 +51,30 @@ public class GlobalExceptionHandler {
     return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
         .header("Retry-After", "1")
         .body(error("DATABASE_UNAVAILABLE", "Database temporarily unavailable", List.of()));
+  }
+
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  public ResponseEntity<ErrorResponse> handleConcurrentEdit(OptimisticLockingFailureException ex) {
+    log.warn("Concurrent edit rejected: {}", ex.getMessage());
+    return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED)
+        .body(error("ETAG_MISMATCH", "Resource was modified. Re-fetch and retry.", List.of()));
+  }
+
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  public ResponseEntity<ErrorResponse> handleDataIntegrity(
+      DataIntegrityViolationException ex, HttpServletRequest request) {
+    String sqlState =
+        NestedExceptionUtils.getMostSpecificCause(ex) instanceof SQLException sql
+            ? sql.getSQLState()
+            : null;
+    if (UNSTORABLE_CHARACTER.equals(sqlState)) {
+      return ResponseEntity.badRequest()
+          .body(error("VALIDATION_ERROR", "Text contains an unsupported character", List.of()));
+    }
+    if (!UNIQUE_VIOLATION.equals(sqlState)) return handleUnknown(ex, request);
+    log.warn("Concurrent duplicate rejected: path={}", request.getRequestURI());
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+        .body(error("CONFLICT", "Resource already exists", List.of()));
   }
 
   @ExceptionHandler(RateLimitExceededException.class)

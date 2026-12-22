@@ -19,6 +19,7 @@ public interface BudgetRepository extends JpaRepository<BudgetEntity, UUID> {
       where book.id = :bookId
         and b.monthStart = :monthStart
         and b.deletedAt is null
+        and category.deletedAt is null
       order by category.name asc
       """)
   List<BudgetEntity> findAllActiveForBookAndMonth(

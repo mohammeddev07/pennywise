@@ -1,6 +1,7 @@
 package com.axel.pennywise.security.ratelimit;
 
 import com.axel.pennywise.exception.RateLimitExceededException;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
@@ -38,7 +39,9 @@ class RateLimitInterceptor implements HandlerInterceptor {
   @Override
   public boolean preHandle(
       HttpServletRequest request, HttpServletResponse response, Object handler) {
-    if (!props.enabled() || HttpMethod.OPTIONS.matches(request.getMethod())) return true;
+    if (!props.enabled()
+        || HttpMethod.OPTIONS.matches(request.getMethod())
+        || request.getDispatcherType() == DispatcherType.ASYNC) return true;
 
     String pattern = (String) request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
     boolean auth = pattern != null && pattern.startsWith("/v1/auth/");

@@ -15,6 +15,7 @@ import com.axel.pennywise.domain.user.UserRepository;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import org.apache.poi.ss.usermodel.Row;
@@ -93,7 +94,7 @@ class TransactionExportIntegrationTest extends AbstractPostgresIT {
     // No session is open here - this is the real condition writeXlsx runs under inside the
     // StreamingResponseBody callback. The old code's tx.getBook().getCurrencyCode() would throw
     // org.hibernate.LazyInitializationException at this line.
-    assertDoesNotThrow(() -> exportService.writeXlsx(rows, currencyCode, out));
+    assertDoesNotThrow(() -> exportService.writeXlsx(rows, currencyCode, ZoneOffset.UTC, out));
 
     byte[] xlsx = out.toByteArray();
     assertTrue(xlsx.length > 0);

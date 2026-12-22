@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.ServletException;
+import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
@@ -14,9 +15,9 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 class AdmissionFilterTest {
   @Test
-  void rejectsWithoutWaitingForAnOccupiedSlot() throws Exception {
+  void rejectsWhenNoSlotFreesUpWithinTheWait() throws Exception {
     var meters = new SimpleMeterRegistry();
-    var filter = new AdmissionFilter(1, meters);
+    var filter = new AdmissionFilter(1, Duration.ZERO, meters);
     var entered = new CountDownLatch(1);
     var release = new CountDownLatch(1);
     try (var workers = Executors.newSingleThreadExecutor()) {
@@ -66,7 +67,7 @@ class AdmissionFilterTest {
   @Test
   void releasesSlotWhenDownstreamThrows() throws Exception {
     var meters = new SimpleMeterRegistry();
-    var filter = new AdmissionFilter(1, meters);
+    var filter = new AdmissionFilter(1, Duration.ZERO, meters);
     assertThatThrownBy(
             () ->
                 filter.doFilter(
@@ -86,8 +87,40 @@ class AdmissionFilterTest {
   }
 
   @Test
+  void waitsForASlotThatFreesUpInTime() throws Exception {
+    var meters = new SimpleMeterRegistry();
+    var filter = new AdmissionFilter(1, Duration.ofSeconds(5), meters);
+    var occupied = new CountDownLatch(1);
+    try (var workers = Executors.newSingleThreadExecutor()) {
+      var first =
+          workers.submit(
+              () -> {
+                filter.doFilter(
+                    new MockHttpServletRequest(),
+                    new MockHttpServletResponse(),
+                    (req, res) -> {
+                      occupied.countDown();
+                      try {
+                        Thread.sleep(100);
+                      } catch (InterruptedException e) {
+                        throw new ServletException(e);
+                      }
+                    });
+                return null;
+              });
+      assertThat(occupied.await(2, SECONDS)).isTrue();
+      var waiting = new MockHttpServletResponse();
+      filter.doFilter(new MockHttpServletRequest(), waiting, (req, res) -> {});
+      assertThat(waiting.getStatus()).isEqualTo(200);
+      first.get(2, SECONDS);
+    }
+    assertThat(meters.get("http.admission.requests").tag("outcome", "rejected").counter().count())
+        .isZero();
+  }
+
+  @Test
   void rejectsInvalidCapacity() {
-    assertThatThrownBy(() -> new AdmissionFilter(0, new SimpleMeterRegistry()))
+    assertThatThrownBy(() -> new AdmissionFilter(0, Duration.ZERO, new SimpleMeterRegistry()))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }

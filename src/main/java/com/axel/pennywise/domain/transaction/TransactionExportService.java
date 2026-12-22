@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
@@ -38,7 +40,10 @@ public class TransactionExportService {
    *     closed, so any lazy association access throws LazyInitializationException.
    */
   public void writeXlsx(
-      Iterable<TransactionEntity> transactions, String currencyCode, OutputStream out) {
+      Iterable<TransactionEntity> transactions,
+      String currencyCode,
+      ZoneId zone,
+      OutputStream out) {
     try (SXSSFWorkbook workbook = new SXSSFWorkbook(100)) {
       Sheet sheet = workbook.createSheet("Transactions");
 
@@ -60,7 +65,14 @@ public class TransactionExportService {
       int rowNum = 1;
       for (TransactionEntity tx : transactions) {
         writeRow(
-            sheet.createRow(rowNum++), tx, currencyCode, digits, dateStyle, timeStyle, amountStyle);
+            sheet.createRow(rowNum++),
+            tx,
+            currencyCode,
+            zone,
+            digits,
+            dateStyle,
+            timeStyle,
+            amountStyle);
       }
 
       workbook.write(out);
@@ -74,6 +86,7 @@ public class TransactionExportService {
       Row row,
       TransactionEntity tx,
       String currencyCode,
+      ZoneId zone,
       int digits,
       CellStyle dateStyle,
       CellStyle timeStyle,
@@ -82,9 +95,10 @@ public class TransactionExportService {
     dateCell.setCellValue(tx.getOccurredOn());
     dateCell.setCellStyle(dateStyle);
 
-    if (tx.getOccurredAt() != null) {
+    LocalDateTime occurredAt = localTimeOnLedgerDate(tx, zone);
+    if (occurredAt != null) {
       Cell timeCell = row.createCell(1);
-      timeCell.setCellValue(tx.getOccurredAt().toLocalTime().toSecondOfDay() / 86400.0);
+      timeCell.setCellValue(occurredAt.toLocalTime().toSecondOfDay() / 86400.0);
       timeCell.setCellStyle(timeStyle);
     }
 
@@ -104,5 +118,11 @@ public class TransactionExportService {
     row.createCell(8).setCellValue(currencyCode);
     row.createCell(9)
         .setCellValue(tx.getExternalId() != null ? tx.getExternalId() : tx.getId().toString());
+  }
+
+  private static LocalDateTime localTimeOnLedgerDate(TransactionEntity tx, ZoneId zone) {
+    if (tx.getOccurredAt() == null) return null;
+    LocalDateTime local = tx.getOccurredAt().atZoneSameInstant(zone).toLocalDateTime();
+    return local.toLocalDate().equals(tx.getOccurredOn()) ? local : null;
   }
 }

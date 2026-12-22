@@ -20,6 +20,7 @@ import com.axel.pennywise.security.CurrentUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +30,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
@@ -117,6 +119,7 @@ public class TransactionController {
   }
 
   @PostMapping
+  @Transactional
   public ResponseEntity<TransactionResponse> create(
       Authentication auth,
       @PathVariable UUID bookId,
@@ -135,6 +138,7 @@ public class TransactionController {
             auth, CurrentUser.subject().orElse(LOCAL), CurrentUser.email().orElse(null));
 
     String requestBodyJson = writeJson(req);
+    idem.serializeRequests(user.getId(), idempotencyKey);
     var prior = idem.tryGetPrior(user.getId(), idempotencyKey, requestBodyJson);
     if (prior.isPresent()) {
       IdempotencyService.PriorResponse replay = prior.get();
@@ -278,6 +282,7 @@ public class TransactionController {
             auth, CurrentUser.subject().orElse(LOCAL), CurrentUser.email().orElse(null));
     BookEntity book = bookService.requireOwned(bookId, user);
     String currencyCode = book.getCurrencyCode();
+    ZoneId zone = ZoneId.of(book.getTimezone());
 
     LocalDate fromDate = (from == null || from.isBlank()) ? null : LocalDate.parse(from);
     LocalDate toDate = (to == null || to.isBlank()) ? null : LocalDate.parse(to);
@@ -303,7 +308,7 @@ public class TransactionController {
           // producing a second, worse error. So any failure here is logged and the stream simply
           // ends instead of being rethrown.
           try {
-            exportService.writeXlsx(rows, currencyCode, out);
+            exportService.writeXlsx(rows, currencyCode, zone, out);
           } catch (Exception e) {
             log.error(
                 "Export stream failed after response headers were committed: bookId={}", bookId, e);

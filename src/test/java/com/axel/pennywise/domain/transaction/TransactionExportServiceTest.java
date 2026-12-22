@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -54,7 +55,8 @@ class TransactionExportServiceTest {
 
   private MockMultipartFile reimport(TransactionEntity tx) {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
-    exportService.writeXlsx(List.of(tx), book.getCurrencyCode(), out);
+    exportService.writeXlsx(
+        List.of(tx), book.getCurrencyCode(), ZoneId.of(book.getTimezone()), out);
     return new MockMultipartFile(
         "file", "export.xlsx", "application/octet-stream", out.toByteArray());
   }
@@ -100,6 +102,26 @@ class TransactionExportServiceTest {
             eq(PaymentMethod.CARD),
             eq(OffsetDateTime.of(2026, 1, 5, 14, 30, 0, 0, ZoneOffset.UTC)),
             eq("ext-1"));
+  }
+
+  @Test
+  void exportedTimeIsInTheBookTimezone() {
+    book.setTimezone("America/New_York");
+    CategoryEntity category = new CategoryEntity();
+    category.setType(CategoryType.EXPENSE);
+    category.setName("Food");
+    TransactionEntity tx = new TransactionEntity();
+    tx.setId(UUID.randomUUID());
+    tx.setCategory(category);
+    tx.setType(TransactionType.EXPENSE);
+    tx.setAmountMinor(321L);
+    tx.setOccurredOn(LocalDate.of(2026, 12, 20));
+    tx.setOccurredAt(OffsetDateTime.parse("2026-12-21T01:30:00Z"));
+
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    exportService.writeXlsx(List.of(tx), "USD", ZoneId.of(book.getTimezone()), out);
+
+    assertEquals(20.5 / 24, readCell(out.toByteArray(), 1).getNumericCellValue(), 1e-9);
   }
 
   @Test
@@ -157,7 +179,8 @@ class TransactionExportServiceTest {
     tx.setTitle("Coffee");
 
     ByteArrayOutputStream out = new ByteArrayOutputStream();
-    exportService.writeXlsx(List.of(tx), book.getCurrencyCode(), out);
+    exportService.writeXlsx(
+        List.of(tx), book.getCurrencyCode(), ZoneId.of(book.getTimezone()), out);
     String externalIdCell = readExternalIdCell(out.toByteArray());
 
     assertEquals(tx.getId().toString(), externalIdCell);
@@ -182,7 +205,8 @@ class TransactionExportServiceTest {
     tx.setExternalId("bank-ext-1");
 
     ByteArrayOutputStream out = new ByteArrayOutputStream();
-    exportService.writeXlsx(List.of(tx), book.getCurrencyCode(), out);
+    exportService.writeXlsx(
+        List.of(tx), book.getCurrencyCode(), ZoneId.of(book.getTimezone()), out);
     String externalIdCell = readExternalIdCell(out.toByteArray());
 
     assertEquals("bank-ext-1", externalIdCell);
@@ -214,7 +238,7 @@ class TransactionExportServiceTest {
     tx.setTitle("Coffee");
 
     ByteArrayOutputStream out = new ByteArrayOutputStream();
-    assertDoesNotThrow(() -> exportService.writeXlsx(List.of(tx), "USD", out));
+    assertDoesNotThrow(() -> exportService.writeXlsx(List.of(tx), "USD", ZoneOffset.UTC, out));
 
     Cell currencyCell = readCell(out.toByteArray(), 8);
     assertEquals("USD", currencyCell.getStringCellValue());

@@ -6,6 +6,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
@@ -16,6 +17,11 @@ public class IdempotencyService {
   private final IdempotencyKeyRepository repo;
 
   public record PriorResponse(int statusCode, String body) {}
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void serializeRequests(UUID userId, String key) {
+    repo.lockUntilTransactionEnds(userId + ":" + key);
+  }
 
   @Transactional
   public Optional<PriorResponse> tryGetPrior(UUID userId, String key, String requestBodyJson) {

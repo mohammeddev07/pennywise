@@ -152,6 +152,31 @@ paths:
               schema: { $ref: "#/components/schemas/MeResponse" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /v1/support/contact:
+    post:
+      tags: [Support]
+      summary: Store a support message from the signed-in user
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, message]
+              properties:
+                subject: { type: string, minLength: 1, maxLength: 120 }
+                message: { type: string, minLength: 1, maxLength: 5000 }
+      responses:
+        "204":
+          description: Stored, or already stored under the same Idempotency-Key
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /v1/books:
     get:
       tags: [Books]

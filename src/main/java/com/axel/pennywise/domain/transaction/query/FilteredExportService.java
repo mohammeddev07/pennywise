@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.ZoneId;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -57,7 +58,8 @@ public class FilteredExportService {
     try {
       tmp = Files.createTempFile("pennywise-export-", ".xlsx");
       try (OutputStream out = Files.newOutputStream(tmp)) {
-        writer.writeXlsx(chunks(bookId, query), book.getCurrencyCode(), out);
+        writer.writeXlsx(
+            chunks(bookId, query), book.getCurrencyCode(), ZoneId.of(book.getTimezone()), out);
       }
       if (Files.size(tmp) > MAX_BYTES) {
         throw tooLarge("The export file would exceed " + (MAX_BYTES / 1024 / 1024) + " MB.");

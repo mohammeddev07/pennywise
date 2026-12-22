@@ -305,7 +305,10 @@ public class TransactionService {
   private OffsetDateTime resolveOccurredAt(
       BookEntity book, LocalDate occurredOn, OffsetDateTime occurredAt) {
     if (occurredAt != null) return occurredAt.withOffsetSameInstant(ZoneOffset.UTC);
-    return occurredOn.atStartOfDay(zoneIdFor(book)).toOffsetDateTime();
+    return occurredOn
+        .atStartOfDay(zoneIdFor(book))
+        .toOffsetDateTime()
+        .withOffsetSameInstant(ZoneOffset.UTC);
   }
 
   private void requireValidAmount(long amountMinor) {
