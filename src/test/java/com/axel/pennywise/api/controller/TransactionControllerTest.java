@@ -222,6 +222,7 @@ class TransactionControllerTest {
         .andExpect(status().isCreated());
 
     verify(userService).getOrCreate(any(), any(), any());
+    verify(idempotencyService).serializeRequests(testUser.getId(), "idem-key-1");
     verify(idempotencyService).tryGetPrior(eq(testUser.getId()), eq("idem-key-1"), anyString());
     verify(bookService).requireOwned(bookId, testUser);
     verify(categoryRepository).findByIdAndBook_IdAndDeletedAtIsNull(categoryId, bookId);

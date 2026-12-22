@@ -166,11 +166,12 @@ public class CategoryController {
             HttpStatus.BAD_REQUEST, VALIDATION_ERROR, "Category name cannot be blank");
       }
 
-      nameChanged = !normalized.equalsIgnoreCase(c.getName());
+      nameChanged = !normalized.equals(c.getName());
       if (nameChanged) {
         boolean exists =
-            categoryRepo.existsByBook_IdAndTypeAndNameIgnoreCaseAndDeletedAtIsNull(
-                bookId, c.getType(), normalized);
+            !normalized.equalsIgnoreCase(c.getName())
+                && categoryRepo.existsByBook_IdAndTypeAndNameIgnoreCaseAndDeletedAtIsNull(
+                    bookId, c.getType(), normalized);
         if (exists) {
           throw new com.axel.pennywise.exception.ApiException(
               HttpStatus.CONFLICT, CONFLICT, "Category name already exists for this book and type");
@@ -243,6 +244,7 @@ public class CategoryController {
     }
     categoryRepo.save(c);
     cacheEvictionService.evictCategories(bookId);
+    cacheEvictionService.evictBook(bookId);
 
     return ResponseEntity.noContent().build();
   }

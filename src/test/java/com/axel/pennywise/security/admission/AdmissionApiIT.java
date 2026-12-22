@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
       "app.security.auth-enabled=true",
       "app.admission.enabled=true",
       "app.admission.max-in-flight=1",
+      "app.admission.max-wait=0s",
       "app.login-rate-limit.enabled=true",
       "management.endpoint.health.probes.enabled=true",
       "app.rate-limit.enabled=false"
