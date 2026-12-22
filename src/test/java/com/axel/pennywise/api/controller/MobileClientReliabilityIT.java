@@ -240,6 +240,24 @@ class MobileClientReliabilityIT extends AbstractPostgresIT {
   }
 
   @Test
+  void textTheDatabaseCannotStoreIsRejected() throws Exception {
+    var response =
+        call(
+            HttpMethod.POST,
+            path("/transactions"),
+            Map.of(
+                "type", "EXPENSE",
+                "amountMinor", 5,
+                "occurredOn", "2026-12-20",
+                "categoryId", food.get("id").asText(),
+                "note", "a\u0000b"),
+            "Idempotency-Key",
+            "null-character");
+
+    assertThat(response.getStatus()).isEqualTo(400);
+  }
+
+  @Test
   void blankSupportMessageIsRejected() throws Exception {
     var response =
         call(

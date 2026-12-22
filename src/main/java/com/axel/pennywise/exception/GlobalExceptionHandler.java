@@ -40,6 +40,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 public class GlobalExceptionHandler {
 
   private static final String UNIQUE_VIOLATION = "23505";
+  private static final String UNSTORABLE_CHARACTER = "22021";
 
   @ExceptionHandler({
     CannotCreateTransactionException.class,
@@ -62,10 +63,15 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(DataIntegrityViolationException.class)
   public ResponseEntity<ErrorResponse> handleDataIntegrity(
       DataIntegrityViolationException ex, HttpServletRequest request) {
-    if (!(NestedExceptionUtils.getMostSpecificCause(ex) instanceof SQLException sql)
-        || !UNIQUE_VIOLATION.equals(sql.getSQLState())) {
-      return handleUnknown(ex, request);
+    String sqlState =
+        NestedExceptionUtils.getMostSpecificCause(ex) instanceof SQLException sql
+            ? sql.getSQLState()
+            : null;
+    if (UNSTORABLE_CHARACTER.equals(sqlState)) {
+      return ResponseEntity.badRequest()
+          .body(error("VALIDATION_ERROR", "Text contains an unsupported character", List.of()));
     }
+    if (!UNIQUE_VIOLATION.equals(sqlState)) return handleUnknown(ex, request);
     log.warn("Concurrent duplicate rejected: path={}", request.getRequestURI());
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(error("CONFLICT", "Resource already exists", List.of()));
