@@ -23,6 +23,7 @@ public enum TxField {
   CATEGORY_ID("categoryId", Kind.UUID, false),
   CATEGORY_NAME("categoryName", Kind.TEXT, false),
   PAYMENT_METHOD("paymentMethod", Kind.ENUM, true),
+  PAYMENT_METHOD_ID("paymentMethodId", Kind.UUID, true),
   TITLE("title", Kind.TEXT, true),
   NOTE("note", Kind.TEXT, true),
   /** Virtual: matches {@code title} OR {@code note}. */

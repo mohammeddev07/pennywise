@@ -3,6 +3,7 @@ package com.axel.pennywise.api.dto.transaction;
 import com.axel.pennywise.domain.common.MoneyLimits;
 import com.axel.pennywise.domain.transaction.PaymentMethod;
 import com.axel.pennywise.domain.transaction.TransactionType;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -26,9 +27,10 @@ public record TransactionCreateRequest(
     @Size(max = 280) String note,
     @Size(max = 120) String title,
     PaymentMethod paymentMethod,
-    OffsetDateTime occurredAt) {
+    OffsetDateTime occurredAt,
+    @JsonInclude(JsonInclude.Include.NON_NULL) UUID paymentMethodId) {
   public TransactionCreateRequest(
       TransactionType type, long amountMinor, LocalDate occurredOn, UUID categoryId, String note) {
-    this(type, amountMinor, occurredOn, categoryId, note, null, null, null);
+    this(type, amountMinor, occurredOn, categoryId, note, null, null, null, null);
   }
 }

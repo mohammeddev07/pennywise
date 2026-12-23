@@ -24,6 +24,8 @@ public record TransactionResponse(
     UUID categoryId,
     TransactionCategoryRef category,
     PaymentMethod paymentMethod,
+    UUID paymentMethodId,
+    String paymentMethodName,
     String note,
     String externalId,
     OffsetDateTime createdAt,
@@ -32,8 +34,9 @@ public record TransactionResponse(
     long version) {
 
   /**
-   * Maps a row whose category is already loaded. {@code bookId} is passed in because the book
-   * association is a lazy proxy that is never fetched by the query endpoints.
+   * Maps a row whose category and custom payment method are already loaded. {@code bookId} is
+   * passed in because the book association is a lazy proxy that is never fetched by the query
+   * endpoints.
    */
   public static TransactionResponse from(TransactionEntity tx, UUID bookId) {
     return new TransactionResponse(
@@ -48,6 +51,8 @@ public record TransactionResponse(
         new TransactionCategoryRef(
             tx.getCategory().getId(), tx.getCategory().getName(), tx.getCategory().getType()),
         tx.getPaymentMethod(),
+        tx.getCustomPaymentMethod() == null ? null : tx.getCustomPaymentMethod().getId(),
+        tx.getCustomPaymentMethod() == null ? null : tx.getCustomPaymentMethod().getName(),
         tx.getNote(),
         tx.getExternalId(),
         tx.getCreatedAt(),

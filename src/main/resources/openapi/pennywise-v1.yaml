@@ -11,6 +11,7 @@ tags:
   - name: Users
   - name: Books
   - name: Categories
+  - name: Payment Methods
   - name: Transactions
   - name: Budgets
   - name: Summary
@@ -386,6 +387,88 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
 
+  /v1/payment-methods:
+    get:
+      tags: [Payment Methods]
+      summary: List the user's custom payment methods in display order
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/PaymentMethodResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Payment Methods]
+      summary: Add a custom payment method
+      description: |
+        Names are unique per user ignoring case, and cannot repeat a built-in method such as "Card".
+        At most 30 are allowed (409 PAYMENT_METHOD_LIMIT_REACHED). A new method is placed last.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentMethodCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentMethodResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/payment-methods/{paymentMethodId}:
+    parameters:
+      - name: paymentMethodId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - $ref: "#/components/parameters/IfMatch"
+    patch:
+      tags: [Payment Methods]
+      summary: Rename, reorder or change the kind of a custom payment method
+      description: Omitted fields are unchanged. A new kind also applies to past transactions that use the method.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentMethodUpdateRequest" }
+      responses:
+        "200":
+          description: OK
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentMethodResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+    delete:
+      tags: [Payment Methods]
+      summary: Delete a custom payment method
+      description: Past transactions keep the method and its name.
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+
   /v1/books/{bookId}/budgets:
     parameters:
       - $ref: "#/components/parameters/BookId"
@@ -545,7 +628,7 @@ paths:
       description: |
         Partial update. Presence semantics:
         - omitted property: unchanged
-        - `title`, `note`, `paymentMethod`: explicit `null` clears the value; a blank string also clears `title`/`note`
+        - `title`, `note`, `paymentMethod`, `paymentMethodId`: explicit `null` clears the value; a blank string also clears `title`/`note`
         - `type`, `amountMinor`, `occurredOn`, `occurredAt`, `categoryId`: explicit `null` is rejected (400 VALIDATION_ERROR)
         - `id`, `bookId`, `createdAt`, `updatedAt`, `deletedAt`, `version`, `externalId` or any unknown property: rejected (400 VALIDATION_ERROR, `details[0].field` names it); the record is never altered
         - an empty object is rejected
@@ -1025,6 +1108,33 @@ components:
       type: string
       enum: [CASH, CARD, BANK_TRANSFER, WALLET, OTHER]
 
+    PaymentMethodCreateRequest:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40, example: Amex Gold }
+        kind: { $ref: "#/components/schemas/PaymentMethod" }
+
+    PaymentMethodUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40 }
+        kind: { $ref: "#/components/schemas/PaymentMethod" }
+        sortOrder: { type: integer, format: int64 }
+
+    PaymentMethodResponse:
+      type: object
+      required: [id, name, kind, sortOrder, createdAt, updatedAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/PaymentMethod" }
+        sortOrder: { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer, format: int64 }
+
     AuthRequest:
       type: object
       required: [email, password]
@@ -1251,6 +1361,11 @@ components:
           allOf: [{ $ref: "#/components/schemas/PaymentMethod" }]
           nullable: true
           description: Omitted or null is stored as null ("Not specified"); never defaulted to CASH.
+        paymentMethodId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Active custom method of the user. Sets paymentMethod to its kind and wins over a paymentMethod sent with it.
         note:
           { type: string, maxLength: 280, nullable: true, description: Blank is stored as null. }
 
@@ -1275,7 +1390,12 @@ components:
         paymentMethod:
           allOf: [{ $ref: "#/components/schemas/PaymentMethod" }]
           nullable: true
-          description: null clears ("Not specified").
+          description: null clears ("Not specified"). Sending this without paymentMethodId also clears the custom method.
+        paymentMethodId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Active custom method of the user; wins over paymentMethod. null removes the custom method and keeps paymentMethod.
         note: { type: string, maxLength: 280, nullable: true, description: null or blank clears. }
 
     TransactionCategoryRef:
@@ -1315,7 +1435,16 @@ components:
         paymentMethod:
           allOf: [{ $ref: "#/components/schemas/PaymentMethod" }]
           nullable: true
-          description: null means not specified; clients must display it as such, never as CASH.
+          description: null means not specified; clients must display it as such, never as CASH. Holds the kind when a custom method is used.
+        paymentMethodId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Custom method, kept after that method is deleted.
+        paymentMethodName:
+          type: string
+          nullable: true
+          description: Current name of the custom method, or its last name if deleted.
         note: { type: string, nullable: true }
         externalId:
           type: string
@@ -1372,6 +1501,7 @@ components:
           categoryId,
           categoryName,
           paymentMethod,
+          paymentMethodId,
           title,
           note,
           description,
@@ -1402,12 +1532,12 @@ components:
         ]
       description: |
         Field/operator matrix (see docs/transaction-query.md):
-        UUID and ENUM fields (id, type, categoryId, paymentMethod): EQ, NE, IN, NOT_IN.
+        UUID and ENUM fields (id, type, categoryId, paymentMethod, paymentMethodId): EQ, NE, IN, NOT_IN.
         NUMBER/DATE/TIMESTAMP fields (amountMinor, occurredOn, occurredAt, createdAt, updatedAt):
         EQ, NE, GT, GTE, LT, LTE, BETWEEN (inclusive).
         TEXT fields (categoryName, title, note, description, externalId): EQ, NE, CONTAINS,
         NOT_CONTAINS, STARTS_WITH, ENDS_WITH (literal, case-insensitive; % _ \ are ordinary characters).
-        IS_NULL/IS_NOT_NULL only on nullable fields: occurredAt, paymentMethod, title, note, externalId.
+        IS_NULL/IS_NOT_NULL only on nullable fields: occurredAt, paymentMethod, paymentMethodId, title, note, externalId.
         Non-null comparisons (including NE, NOT_IN, NOT_CONTAINS) exclude null values.
 
     FilterNode:
