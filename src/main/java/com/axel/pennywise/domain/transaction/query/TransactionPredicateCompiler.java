@@ -200,6 +200,7 @@ public class TransactionPredicateCompiler {
       case CATEGORY_ID -> tx.get("category").get("id"); // FK column, no join needed
       case CATEGORY_NAME -> category.get("name");
       case PAYMENT_METHOD -> tx.get("paymentMethod");
+      case PAYMENT_METHOD_ID -> tx.get("customPaymentMethod").get("id");
       case TITLE -> tx.get("title");
       case NOTE -> tx.get("note");
       case CREATED_AT -> tx.get("createdAt");

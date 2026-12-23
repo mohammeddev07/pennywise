@@ -16,6 +16,7 @@ import com.axel.pennywise.domain.book.BookService;
 import com.axel.pennywise.domain.category.CategoryEntity;
 import com.axel.pennywise.domain.category.CategoryRepository;
 import com.axel.pennywise.domain.idempotency.IdempotencyService;
+import com.axel.pennywise.domain.paymentmethod.PaymentMethodService;
 import com.axel.pennywise.domain.transaction.TransactionEntity;
 import com.axel.pennywise.domain.transaction.TransactionRepository;
 import com.axel.pennywise.domain.transaction.TransactionService;
@@ -58,6 +59,7 @@ class TransactionControllerTest {
   @Mock private CategoryRepository categoryRepository;
   @Mock private TransactionRepository transactionRepository;
   @Mock private TransactionService transactionService;
+  @Mock private PaymentMethodService paymentMethodService;
   @Mock private IdempotencyService idempotencyService;
   @Mock private com.axel.pennywise.domain.transaction.TransactionImportService importService;
   @Mock private com.axel.pennywise.domain.transaction.TransactionExportService exportService;
@@ -83,6 +85,7 @@ class TransactionControllerTest {
             categoryRepository,
             transactionRepository,
             transactionService,
+            paymentMethodService,
             idempotencyService,
             objectMapper,
             importService,
@@ -203,6 +206,8 @@ class TransactionControllerTest {
             eq("Lunch"),
             isNull(),
             isNull(),
+            isNull(),
+            isNull(),
             isNull()))
         .thenReturn(created);
     when(transactionRepository.findByIdAndBook_IdAndDeletedAtIsNull(transactionId, bookId))
@@ -234,6 +239,8 @@ class TransactionControllerTest {
             eq(3000L),
             eq(LocalDate.of(2026, 1, 1)),
             eq("Lunch"),
+            isNull(),
+            isNull(),
             isNull(),
             isNull(),
             isNull());

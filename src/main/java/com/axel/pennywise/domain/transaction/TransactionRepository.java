@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -21,12 +22,22 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
       from TransactionEntity t
         join fetch t.book b
         join fetch t.category c
+        left join fetch t.customPaymentMethod
       where t.id = :id
         and b.id = :bookId
         and t.deletedAt is null
       """)
   Optional<TransactionEntity> findByIdAndBook_IdAndDeletedAtIsNull(
       @Param("id") UUID id, @Param("bookId") UUID bookId);
+
+  @Modifying(flushAutomatically = true)
+  @Query(
+      """
+      update TransactionEntity t
+      set t.paymentMethod = :kind
+      where t.customPaymentMethod.id = :id
+      """)
+  void updateKindOfCustomPaymentMethod(@Param("id") UUID id, @Param("kind") PaymentMethod kind);
 
   boolean existsByBook_IdAndDeletedAtIsNull(UUID bookId);
 
@@ -41,6 +52,7 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
       select t
       from TransactionEntity t
         join fetch t.category c
+        left join fetch t.customPaymentMethod
       where t.book.id = :bookId
         and t.deletedAt is null
         and (:fromDate is null or t.occurredOn >= :fromDate)
@@ -82,6 +94,7 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
       from TransactionEntity t
         join fetch t.book b
         join fetch t.category c
+        left join fetch t.customPaymentMethod
       where b.id = :bookId
         and t.deletedAt is null
         and t.occurredOn >= coalesce(:fromDate, t.occurredOn)
@@ -119,6 +132,7 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
       from TransactionEntity t
         join fetch t.book b
         join fetch t.category c
+        left join fetch t.customPaymentMethod
       where b.id = :bookId
         and t.deletedAt is null
         and (:fromDate is null or t.occurredOn >= :fromDate)

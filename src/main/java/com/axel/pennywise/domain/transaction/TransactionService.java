@@ -8,6 +8,8 @@ import com.axel.pennywise.domain.category.CategoryEntity;
 import com.axel.pennywise.domain.category.CategoryRepository;
 import com.axel.pennywise.domain.category.CategoryType;
 import com.axel.pennywise.domain.common.MoneyLimits;
+import com.axel.pennywise.domain.paymentmethod.PaymentMethodEntity;
+import com.axel.pennywise.domain.paymentmethod.PaymentMethodService;
 import com.axel.pennywise.domain.summary.CacheEvictionService;
 import com.axel.pennywise.exception.ApiException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransactionService {
   private final TransactionRepository repo;
   private final CategoryRepository categoryRepo;
+  private final PaymentMethodService paymentMethodService;
   private final ObjectMapper objectMapper;
   private final CacheEvictionService cacheEvictionService;
 
@@ -46,7 +49,8 @@ public class TransactionService {
       long amountMinor,
       LocalDate occurredOn,
       String note) {
-    return create(book, category, type, amountMinor, occurredOn, note, null, null, null);
+    return create(
+        book, category, type, amountMinor, occurredOn, note, null, null, null, null, null);
   }
 
   public TransactionEntity create(
@@ -58,7 +62,9 @@ public class TransactionService {
       String note,
       String title,
       PaymentMethod paymentMethod,
-      OffsetDateTime occurredAt) {
+      PaymentMethodEntity customPaymentMethod,
+      OffsetDateTime occurredAt,
+      String externalId) {
     log.debug(
         "Creating transaction: bookId={}, categoryId={}, type={}, amountMinor={}, occurredOn={}",
         book.getId(),
@@ -88,7 +94,9 @@ public class TransactionService {
     tx.setOccurredAt(resolveOccurredAt(book, resolvedOccurredOn, occurredAt));
     tx.setTitle(normalizeNullable(title));
     tx.setPaymentMethod(paymentMethod);
+    if (customPaymentMethod != null) payWith(tx, customPaymentMethod);
     tx.setNote(normalizeNullable(note));
+    tx.setExternalId(externalId);
 
     TransactionEntity saved = repo.save(tx);
     log.info(
@@ -100,27 +108,6 @@ public class TransactionService {
         amountMinor);
 
     cacheEvictionService.evictBook(book.getId());
-    return saved;
-  }
-
-  public TransactionEntity create(
-      BookEntity book,
-      CategoryEntity category,
-      TransactionType type,
-      long amountMinor,
-      LocalDate occurredOn,
-      String note,
-      String title,
-      PaymentMethod paymentMethod,
-      OffsetDateTime occurredAt,
-      String externalId) {
-    TransactionEntity saved =
-        create(
-            book, category, type, amountMinor, occurredOn, note, title, paymentMethod, occurredAt);
-    if (externalId != null) {
-      saved.setExternalId(externalId);
-      saved = repo.save(saved);
-    }
     return saved;
   }
 
@@ -186,11 +173,11 @@ public class TransactionService {
 
   /**
    * Applies a PATCH. Omitted properties are unchanged; explicit null clears title/note/
-   * paymentMethod (required fields reject null at deserialization). The date pair is resolved
-   * together: occurredOn alone resets occurredAt to book-local midnight, occurredAt alone derives
-   * occurredOn in the book timezone, both together must agree. createdAt and id are never touched;
-   * updatedAt and version advance only if Hibernate finds a real change at flush, so a no-op PATCH
-   * returns the same timestamps and version.
+   * paymentMethod/paymentMethodId (required fields reject null at deserialization). The date pair
+   * is resolved together: occurredOn alone resets occurredAt to book-local midnight, occurredAt
+   * alone derives occurredOn in the book timezone, both together must agree. createdAt and id are
+   * never touched; updatedAt and version advance only if Hibernate finds a real change at flush, so
+   * a no-op PATCH returns the same timestamps and version.
    */
   @Transactional
   public TransactionEntity update(TransactionEntity tx, TransactionUpdateRequest req) {
@@ -233,11 +220,33 @@ public class TransactionService {
 
     if (req.title() != null) tx.setTitle(normalizeNullable(req.title().orElse(null)));
     if (req.note() != null) tx.setNote(normalizeNullable(req.note().orElse(null)));
-    if (req.paymentMethod() != null) tx.setPaymentMethod(req.paymentMethod().orElse(null));
+    applyPayment(tx, req);
 
     TransactionEntity saved = repo.save(tx);
     cacheEvictionService.evictBook(saved.getBook().getId());
     return saved;
+  }
+
+  private void applyPayment(TransactionEntity tx, TransactionUpdateRequest req) {
+    UUID customId = req.paymentMethodId() == null ? null : req.paymentMethodId().orElse(null);
+    if (customId != null) {
+      boolean unchanged =
+          tx.getCustomPaymentMethod() != null
+              && customId.equals(tx.getCustomPaymentMethod().getId());
+      if (!unchanged) {
+        payWith(tx, paymentMethodService.requireOwned(customId, tx.getBook().getOwner().getId()));
+      }
+      return;
+    }
+    if (req.paymentMethodId() != null || req.paymentMethod() != null) {
+      tx.setCustomPaymentMethod(null);
+    }
+    if (req.paymentMethod() != null) tx.setPaymentMethod(req.paymentMethod().orElse(null));
+  }
+
+  private static void payWith(TransactionEntity tx, PaymentMethodEntity custom) {
+    tx.setCustomPaymentMethod(custom);
+    tx.setPaymentMethod(custom.getKind());
   }
 
   /** A required PATCH field was sent as explicit null. */

@@ -72,8 +72,11 @@ class BookMigrationTest {
         before,
         jdbc.queryForList("SELECT " + originalColumns + " FROM expense_tracker.books ORDER BY id"));
     for (int i = 0; i < tables.size(); i++) {
+      String existingColumns = String.join(",", children.get(i).getFirst().keySet());
       assertEquals(
-          children.get(i), jdbc.queryForList("SELECT * FROM expense_tracker." + tables.get(i)));
+          children.get(i),
+          jdbc.queryForList(
+              "SELECT " + existingColumns + " FROM expense_tracker." + tables.get(i)));
     }
     assertEquals(
         List.of(1L, 2L, 0L, 0L, 1L, 2L),

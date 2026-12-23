@@ -9,6 +9,8 @@ import com.axel.pennywise.domain.book.BookEntity;
 import com.axel.pennywise.domain.category.CategoryEntity;
 import com.axel.pennywise.domain.category.CategoryService;
 import com.axel.pennywise.domain.category.CategoryType;
+import com.axel.pennywise.domain.paymentmethod.PaymentMethodService;
+import com.axel.pennywise.domain.user.UserEntity;
 import com.axel.pennywise.exception.ApiException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -46,18 +48,21 @@ class TransactionImportServiceTest {
   @Mock private CategoryService categoryService;
   @Mock private TransactionRepository txRepo;
   @Mock private TransactionService txService;
+  @Mock private PaymentMethodService paymentMethodService;
 
   private TransactionImportService importService;
   private BookEntity book;
 
   @BeforeEach
   void setUp() {
-    importService = new TransactionImportService(categoryService, txRepo, txService);
+    importService =
+        new TransactionImportService(categoryService, txRepo, txService, paymentMethodService);
 
     book = new BookEntity();
     book.setId(UUID.randomUUID());
     book.setCurrencyCode("USD");
     book.setTimezone("UTC");
+    book.setOwner(new UserEntity());
   }
 
   private MockMultipartFile file(String[][] rows) {
@@ -133,6 +138,7 @@ class TransactionImportServiceTest {
             isNull(),
             eq("Coffee"),
             isNull(),
+            any(),
             notNull(),
             isNull());
     verify(txService)
@@ -145,6 +151,7 @@ class TransactionImportServiceTest {
             isNull(),
             eq("Paycheck"),
             isNull(),
+            any(),
             isNull(),
             isNull());
   }
@@ -202,6 +209,7 @@ class TransactionImportServiceTest {
             isNull(),
             isNull(),
             isNull(),
+            any(),
             isNull(),
             isNull());
   }
@@ -259,6 +267,7 @@ class TransactionImportServiceTest {
             any(),
             eq(PaymentMethod.OTHER),
             any(),
+            any(),
             any());
   }
 
@@ -298,7 +307,7 @@ class TransactionImportServiceTest {
     assertEquals(0, result.importedCount());
     assertEquals(0, result.failedCount());
     verify(txService, never())
-        .create(any(), any(), any(), anyLong(), any(), any(), any(), any(), any(), any());
+        .create(any(), any(), any(), anyLong(), any(), any(), any(), any(), any(), any(), any());
   }
 
   @Test
@@ -333,7 +342,7 @@ class TransactionImportServiceTest {
     assertEquals(0, result.importedCount());
     assertEquals(0, result.failedCount());
     verify(txService, never())
-        .create(any(), any(), any(), anyLong(), any(), any(), any(), any(), any(), any());
+        .create(any(), any(), any(), anyLong(), any(), any(), any(), any(), any(), any(), any());
   }
 
   @Test
@@ -375,6 +384,7 @@ class TransactionImportServiceTest {
             isNull(),
             eq("Coffee"),
             isNull(),
+            any(),
             any(),
             eq(uuidLookingButUnknown));
   }
@@ -425,6 +435,7 @@ class TransactionImportServiceTest {
             any(),
             eq(PaymentMethod.OTHER),
             any(),
+            any(),
             isNull());
     verify(txService)
         .create(
@@ -436,6 +447,7 @@ class TransactionImportServiceTest {
             any(),
             any(),
             isNull(),
+            any(),
             any(),
             isNull());
   }

@@ -12,6 +12,7 @@ import com.axel.pennywise.domain.category.CategoryEntity;
 import com.axel.pennywise.domain.category.CategoryRepository;
 import com.axel.pennywise.domain.category.CategoryType;
 import com.axel.pennywise.domain.common.MoneyLimits;
+import com.axel.pennywise.domain.paymentmethod.PaymentMethodService;
 import com.axel.pennywise.domain.summary.CacheEvictionService;
 import com.axel.pennywise.exception.ApiException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,6 +32,7 @@ class TransactionServiceTest {
 
   @Mock private TransactionRepository repo;
   @Mock private CategoryRepository categoryRepo;
+  @Mock private PaymentMethodService paymentMethodService;
   @Mock private CacheEvictionService cacheEvictionService;
 
   private TransactionService service;
@@ -45,7 +47,9 @@ class TransactionServiceTest {
   void setUp() {
     // Use a real ObjectMapper so cursor encode/decode works deterministically
     ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
-    service = new TransactionService(repo, categoryRepo, objectMapper, cacheEvictionService);
+    service =
+        new TransactionService(
+            repo, categoryRepo, paymentMethodService, objectMapper, cacheEvictionService);
 
     bookId = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     UUID catId = UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
@@ -196,7 +200,9 @@ class TransactionServiceTest {
             "Late dinner",
             null,
             null,
-            occurredAt);
+            null,
+            occurredAt,
+            null);
 
     assertEquals(LocalDate.of(2026, 1, 31), saved.getOccurredOn());
     assertEquals(occurredAt, saved.getOccurredAt());
@@ -222,7 +228,9 @@ class TransactionServiceTest {
                     "Late dinner",
                     null,
                     null,
-                    OffsetDateTime.parse("2026-02-01T04:30:00Z")));
+                    null,
+                    OffsetDateTime.parse("2026-02-01T04:30:00Z"),
+                    null));
 
     assertEquals(HttpStatus.BAD_REQUEST, ex.status());
     assertEquals("Invalid book timezone", ex.getMessage());
@@ -420,7 +428,7 @@ class TransactionServiceTest {
     service.update(
         existing,
         new TransactionUpdateRequest(
-            null, null, null, null, null, Optional.empty(), Optional.empty(), null));
+            null, null, null, null, null, Optional.empty(), Optional.empty(), null, null));
 
     assertNull(existing.getTitle());
     assertNull(existing.getPaymentMethod());
@@ -437,7 +445,7 @@ class TransactionServiceTest {
     service.update(
         existing,
         new TransactionUpdateRequest(
-            null, null, null, null, Optional.of("  "), Optional.of(""), null, null));
+            null, null, null, null, Optional.of("  "), Optional.of(""), null, null, null));
 
     assertNull(existing.getTitle());
     assertNull(existing.getNote());
@@ -462,7 +470,8 @@ class TransactionServiceTest {
     TransactionEntity existing =
         tx(txId, LocalDate.of(2026, 1, 1), OffsetDateTime.now(ZoneOffset.UTC));
     TransactionUpdateRequest req =
-        new TransactionUpdateRequest(Optional.empty(), null, null, null, null, null, null, null);
+        new TransactionUpdateRequest(
+            Optional.empty(), null, null, null, null, null, null, null, null);
 
     ApiException ex = assertThrows(ApiException.class, () -> service.update(existing, req));
 
@@ -490,7 +499,9 @@ class TransactionServiceTest {
                     null,
                     null,
                     null,
-                    occurredAt));
+                    null,
+                    occurredAt,
+                    null));
 
     assertEquals(HttpStatus.BAD_REQUEST, ex.status());
     verifyNoInteractions(repo);

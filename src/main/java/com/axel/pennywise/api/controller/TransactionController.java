@@ -7,6 +7,8 @@ import com.axel.pennywise.domain.book.BookService;
 import com.axel.pennywise.domain.category.CategoryEntity;
 import com.axel.pennywise.domain.category.CategoryRepository;
 import com.axel.pennywise.domain.idempotency.IdempotencyService;
+import com.axel.pennywise.domain.paymentmethod.PaymentMethodEntity;
+import com.axel.pennywise.domain.paymentmethod.PaymentMethodService;
 import com.axel.pennywise.domain.transaction.TransactionEntity;
 import com.axel.pennywise.domain.transaction.TransactionExportService;
 import com.axel.pennywise.domain.transaction.TransactionImportService;
@@ -46,6 +48,7 @@ public class TransactionController {
   private final CategoryRepository categoryRepo;
   private final TransactionRepository txRepo;
   private final TransactionService txService;
+  private final PaymentMethodService paymentMethodService;
   private final IdempotencyService idem;
   private final ObjectMapper objectMapper;
   private final TransactionImportService importService;
@@ -163,6 +166,11 @@ public class TransactionController {
             .orElseThrow(
                 () -> new ApiException(HttpStatus.NOT_FOUND, NOT_FOUND, "Category not found"));
 
+    PaymentMethodEntity customPaymentMethod =
+        req.paymentMethodId() == null
+            ? null
+            : paymentMethodService.requireOwned(req.paymentMethodId(), user.getId());
+
     TransactionEntity tx =
         txService.create(
             book,
@@ -173,7 +181,9 @@ public class TransactionController {
             req.note(),
             req.title(),
             req.paymentMethod(),
-            req.occurredAt());
+            customPaymentMethod,
+            req.occurredAt(),
+            null);
 
     TransactionEntity initializedTx = reloadTransaction(bookId, tx.getId());
     TransactionResponse body = toResponse(initializedTx);
@@ -360,6 +370,8 @@ public class TransactionController {
         new TransactionCategoryRef(
             tx.getCategory().getId(), tx.getCategory().getName(), tx.getCategory().getType()),
         tx.getPaymentMethod(),
+        tx.getCustomPaymentMethod() == null ? null : tx.getCustomPaymentMethod().getId(),
+        tx.getCustomPaymentMethod() == null ? null : tx.getCustomPaymentMethod().getName(),
         tx.getNote(),
         tx.getExternalId(),
         tx.getCreatedAt(),

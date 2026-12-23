@@ -100,7 +100,15 @@ class TransactionUpdateRequestJsonTest {
   void serialization_roundTripsPresence() throws Exception {
     TransactionUpdateRequest req =
         new TransactionUpdateRequest(
-            null, null, null, null, null, Optional.empty(), Optional.of(PaymentMethod.CASH), null);
+            null,
+            null,
+            null,
+            null,
+            null,
+            Optional.empty(),
+            Optional.of(PaymentMethod.CASH),
+            null,
+            null);
     String json = mapper.writeValueAsString(req);
     assertEquals("{\"title\":null,\"paymentMethod\":\"CASH\"}", json);
 
@@ -108,5 +116,16 @@ class TransactionUpdateRequestJsonTest {
     assertEquals(Optional.empty(), back.title());
     assertEquals(Optional.of(PaymentMethod.CASH), back.paymentMethod());
     assertNull(back.note());
+  }
+
+  @Test
+  void createRequestWithoutACustomMethodSerializesAsItDidBeforeTheFieldExisted() throws Exception {
+    String json =
+        "{\"type\":\"EXPENSE\",\"amountMinor\":100,\"occurredOn\":null,\"categoryId\":"
+            + "\"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\",\"note\":null,\"title\":null,"
+            + "\"paymentMethod\":\"CASH\",\"occurredAt\":null}";
+
+    assertEquals(
+        json, mapper.writeValueAsString(mapper.readValue(json, TransactionCreateRequest.class)));
   }
 }

@@ -9,6 +9,8 @@ import com.axel.pennywise.domain.book.BookEntity;
 import com.axel.pennywise.domain.category.CategoryEntity;
 import com.axel.pennywise.domain.category.CategoryService;
 import com.axel.pennywise.domain.category.CategoryType;
+import com.axel.pennywise.domain.paymentmethod.PaymentMethodService;
+import com.axel.pennywise.domain.user.UserEntity;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDate;
@@ -40,17 +42,20 @@ class TransactionExportServiceTest {
   @Mock private CategoryService categoryService;
   @Mock private TransactionRepository txRepo;
   @Mock private TransactionService txService;
+  @Mock private PaymentMethodService paymentMethodService;
 
   private TransactionImportService importService;
   private BookEntity book;
 
   @BeforeEach
   void setUp() {
-    importService = new TransactionImportService(categoryService, txRepo, txService);
+    importService =
+        new TransactionImportService(categoryService, txRepo, txService, paymentMethodService);
     book = new BookEntity();
     book.setId(UUID.randomUUID());
     book.setCurrencyCode("USD");
     book.setTimezone("UTC");
+    book.setOwner(new UserEntity());
   }
 
   private MockMultipartFile reimport(TransactionEntity tx) {
@@ -100,6 +105,7 @@ class TransactionExportServiceTest {
             eq("with a friend"),
             eq("Coffee"),
             eq(PaymentMethod.CARD),
+            isNull(),
             eq(OffsetDateTime.of(2026, 1, 5, 14, 30, 0, 0, ZoneOffset.UTC)),
             eq("ext-1"));
   }
@@ -156,6 +162,7 @@ class TransactionExportServiceTest {
             eq(LocalDate.of(2026, 1, 6)),
             isNull(),
             eq("Paycheck"),
+            isNull(),
             isNull(),
             isNull(),
             eq(tx.getId().toString()));
@@ -378,6 +385,7 @@ class TransactionExportServiceTest {
             isNull(),
             eq("Ramen"),
             isNull(),
+            isNull(),
             any(),
             any());
   }
@@ -401,6 +409,7 @@ class TransactionExportServiceTest {
             eq(TransactionType.EXPENSE),
             eq(1234L),
             eq(LocalDate.of(2026, 3, 5)),
+            isNull(),
             isNull(),
             isNull(),
             isNull(),

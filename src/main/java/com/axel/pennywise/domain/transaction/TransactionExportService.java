@@ -112,12 +112,16 @@ public class TransactionExportService {
 
     row.createCell(4).setCellValue(tx.getType() == TransactionType.EXPENSE ? "Expense" : "Income");
     row.createCell(5).setCellValue(tx.getCategory().getName());
-    row.createCell(6)
-        .setCellValue(tx.getPaymentMethod() == null ? "" : tx.getPaymentMethod().name());
+    row.createCell(6).setCellValue(paymentMethodLabel(tx));
     row.createCell(7).setCellValue(tx.getNote() == null ? "" : tx.getNote());
     row.createCell(8).setCellValue(currencyCode);
     row.createCell(9)
         .setCellValue(tx.getExternalId() != null ? tx.getExternalId() : tx.getId().toString());
+  }
+
+  private static String paymentMethodLabel(TransactionEntity tx) {
+    if (tx.getCustomPaymentMethod() != null) return tx.getCustomPaymentMethod().getName();
+    return tx.getPaymentMethod() == null ? "" : tx.getPaymentMethod().name();
   }
 
   private static LocalDateTime localTimeOnLedgerDate(TransactionEntity tx, ZoneId zone) {

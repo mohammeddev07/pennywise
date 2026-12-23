@@ -7,6 +7,8 @@ import com.axel.pennywise.domain.category.CategoryEntity;
 import com.axel.pennywise.domain.category.CategoryService;
 import com.axel.pennywise.domain.category.CategoryType;
 import com.axel.pennywise.domain.common.MoneyLimits;
+import com.axel.pennywise.domain.paymentmethod.PaymentMethodEntity;
+import com.axel.pennywise.domain.paymentmethod.PaymentMethodService;
 import com.axel.pennywise.exception.ApiException;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -22,6 +24,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -57,6 +60,7 @@ public class TransactionImportService {
   private final CategoryService categoryService;
   private final TransactionRepository txRepo;
   private final TransactionService txService;
+  private final PaymentMethodService paymentMethodService;
 
   @Transactional
   public ImportResult importXlsx(BookEntity book, MultipartFile file) {
@@ -65,12 +69,14 @@ public class TransactionImportService {
     Counters counters = new Counters();
     List<ImportRowError> errors = new ArrayList<>();
     Set<String> categoriesCreated = new LinkedHashSet<>();
+    Map<String, PaymentMethodEntity> customMethods =
+        paymentMethodService.byImportName(book.getOwner().getId());
 
     try {
       TransactionRowParser.parse(
           file.getInputStream(),
           MAX_DATA_ROWS,
-          row -> processRow(book, row, counters, errors, categoriesCreated));
+          row -> processRow(book, row, counters, errors, categoriesCreated, customMethods));
     } catch (IOException e) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "CORRUPT_FILE", "Could not read .xlsx file");
     }
@@ -106,7 +112,8 @@ public class TransactionImportService {
       RawTransactionRow row,
       Counters counters,
       List<ImportRowError> errors,
-      Set<String> categoriesCreated) {
+      Set<String> categoriesCreated,
+      Map<String, PaymentMethodEntity> customMethods) {
     counters.total++;
 
     if (row.isBlank()) {
@@ -223,6 +230,10 @@ public class TransactionImportService {
       categoriesCreated.add(category.getName());
     }
 
+    PaymentMethodEntity customMethod =
+        isBlank(row.paymentMethod())
+            ? null
+            : customMethods.get(PaymentMethodService.importName(row.paymentMethod()));
     PaymentMethod paymentMethod = parsePaymentMethod(row.paymentMethod());
 
     BigInteger unscaledMinor =
@@ -248,6 +259,7 @@ public class TransactionImportService {
         note,
         description,
         paymentMethod,
+        customMethod,
         occurredAt,
         externalId);
     counters.imported++;
@@ -316,11 +328,7 @@ public class TransactionImportService {
 
   private PaymentMethod parsePaymentMethod(String raw) {
     if (isBlank(raw)) return null;
-    String normalized = raw.trim().toUpperCase(Locale.ROOT).replaceAll("[\\s-]+", "_");
-    for (PaymentMethod pm : PaymentMethod.values()) {
-      if (pm.name().equals(normalized)) return pm;
-    }
-    return PaymentMethod.OTHER;
+    return PaymentMethod.fromLabel(raw).orElse(PaymentMethod.OTHER);
   }
 
   private ZoneId zoneIdOrDefault(BookEntity book) {

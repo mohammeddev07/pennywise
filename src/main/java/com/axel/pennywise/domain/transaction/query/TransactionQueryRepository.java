@@ -57,13 +57,13 @@ public class TransactionQueryRepository {
     return em.createQuery(q).getSingleResult();
   }
 
-  /** One page, category fetched in the same statement (no N+1). */
+  /** One page, category and custom payment method fetched in the same statement (no N+1). */
   public List<TransactionEntity> page(
       UUID bookId, FilterNode filter, List<SortKey> sort, int offset, int limit) {
     CriteriaBuilder cb = em.getCriteriaBuilder();
     CriteriaQuery<TransactionEntity> q = cb.createQuery(TransactionEntity.class);
     Root<TransactionEntity> tx = q.from(TransactionEntity.class);
-    Join<TransactionEntity, CategoryEntity> category = fetchCategory(tx);
+    Join<TransactionEntity, CategoryEntity> category = fetchReferences(tx);
     q.select(tx)
         .where(compiler.compile(cb, tx, category, bookId, filter))
         .orderBy(compiler.orders(cb, tx, category, sort));
@@ -74,7 +74,7 @@ public class TransactionQueryRepository {
     CriteriaBuilder cb = em.getCriteriaBuilder();
     CriteriaQuery<TransactionEntity> q = cb.createQuery(TransactionEntity.class);
     Root<TransactionEntity> tx = q.from(TransactionEntity.class);
-    Join<TransactionEntity, CategoryEntity> category = fetchCategory(tx);
+    Join<TransactionEntity, CategoryEntity> category = fetchReferences(tx);
     Predicate where =
         cb.and(
             compiler.compile(cb, tx, category, bookId, filter),
@@ -125,7 +125,9 @@ public class TransactionQueryRepository {
   }
 
   @SuppressWarnings("unchecked")
-  private static Join<TransactionEntity, CategoryEntity> fetchCategory(Root<TransactionEntity> tx) {
+  private static Join<TransactionEntity, CategoryEntity> fetchReferences(
+      Root<TransactionEntity> tx) {
+    tx.fetch("customPaymentMethod", JoinType.LEFT);
     Object fetch = tx.fetch("category", JoinType.INNER); // a Hibernate fetch is also a Join
     return (Join<TransactionEntity, CategoryEntity>) fetch;
   }

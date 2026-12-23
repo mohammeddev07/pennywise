@@ -19,6 +19,15 @@ Index of domain packages, Spring Security endpoints, database entities, and test
 - **Database**: No schema change; the filters protect the existing connection pool and login path.
 - **Verification**: `./gradlew test --tests "com.axel.pennywise.config.CapacityFilterConfigTest" --tests "com.axel.pennywise.security.admission.*" --tests "com.axel.pennywise.security.ratelimit.LoginRateLimitFilterTest" --tests "com.axel.pennywise.exception.GlobalExceptionHandlerTest"`.
 
+## Custom Payment Methods
+
+- **Packages**: `com.axel.pennywise.domain.paymentmethod`, `com.axel.pennywise.domain.transaction`, `com.axel.pennywise.api.dto.paymentmethod`.
+- **Primary classes**: `PaymentMethodController`, `PaymentMethodService`, `PaymentMethodEntity`.
+- **Endpoints**: `GET` and `POST /api/v1/payment-methods`; `PATCH` and `DELETE /api/v1/payment-methods/{paymentMethodId}`. Transactions accept `paymentMethodId` and return it with `paymentMethodName`; search, analysis and filtered export can filter on it.
+- **Behavior**: Methods belong to the user, not a book. `transactions.payment_method` always holds the custom method's kind, so older apps still show one. Deleted methods stay on past transactions. Import matches custom names before the built-in ones.
+- **Database**: `payment_methods` and `transactions.payment_method_id`, added by `src/main/resources/db/migration/V13__payment_methods.sql`.
+- **Verification**: `./gradlew test --tests "com.axel.pennywise.api.controller.PaymentMethodIT"`.
+
 ## AI Filter Proposals
 
 - **Package**: `com.axel.pennywise.domain.transaction.query.ai`.

@@ -3,6 +3,7 @@ package com.axel.pennywise.domain.transaction;
 import com.axel.pennywise.domain.book.BookEntity;
 import com.axel.pennywise.domain.category.CategoryEntity;
 import com.axel.pennywise.domain.common.AuditedEntity;
+import com.axel.pennywise.domain.paymentmethod.PaymentMethodEntity;
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -49,6 +50,10 @@ public class TransactionEntity extends AuditedEntity {
   @Enumerated(EnumType.STRING)
   @Column
   private PaymentMethod paymentMethod;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "payment_method_id")
+  private PaymentMethodEntity customPaymentMethod;
 
   @Column private String note;
 

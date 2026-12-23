@@ -26,8 +26,8 @@ import lombok.experimental.Accessors;
  * Optional.empty()}.)
  *
  * <ul>
- *   <li>{@code title}, {@code note}, {@code paymentMethod}: explicit null clears the value. A blank
- *       string also clears title/note (service normalization).
+ *   <li>{@code title}, {@code note}, {@code paymentMethod}, {@code paymentMethodId}: explicit null
+ *       clears the value. A blank string also clears title/note (service normalization).
  *   <li>{@code type}, {@code amountMinor}, {@code occurredOn}, {@code occurredAt}, {@code
  *       categoryId}: explicit null is rejected by the service with 400 VALIDATION_ERROR.
  *   <li>Any other property ({@code id}, {@code createdAt}, {@code updatedAt}, {@code version},
@@ -55,6 +55,7 @@ public final class TransactionUpdateRequest {
   private Optional<@Size(max = 120) String> title;
   private Optional<PaymentMethod> paymentMethod;
   private Optional<OffsetDateTime> occurredAt;
+  private Optional<UUID> paymentMethodId;
 
   /** Convenience for callers/tests: a plain value is "present", a Java null is "omitted". */
   public TransactionUpdateRequest(
@@ -74,7 +75,8 @@ public final class TransactionUpdateRequest {
         present(note),
         present(title),
         present(paymentMethod),
-        present(occurredAt));
+        present(occurredAt),
+        null);
   }
 
   public TransactionUpdateRequest(
@@ -95,6 +97,7 @@ public final class TransactionUpdateRequest {
         && note == null
         && title == null
         && paymentMethod == null
-        && occurredAt == null;
+        && occurredAt == null
+        && paymentMethodId == null;
   }
 }

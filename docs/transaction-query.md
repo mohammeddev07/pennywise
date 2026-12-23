@@ -42,24 +42,25 @@ node      = group | condition
 
 `Nullable` = accepts `IS_NULL`/`IS_NOT_NULL`. Every field listed here can also be sorted.
 
-| Field           | Type      | Nullable | Operators                                                                    |
-| --------------- | --------- | -------- | ---------------------------------------------------------------------------- |
-| `id`            | UUID      | no       | EQ, IN, NE, NOT_IN                                                           |
-| `type`          | ENUM      | no       | EQ, IN, NE, NOT_IN                                                           |
-| `amountMinor`   | NUMBER    | no       | BETWEEN, EQ, GT, GTE, LT, LTE, NE                                            |
-| `occurredOn`    | DATE      | no       | BETWEEN, EQ, GT, GTE, LT, LTE, NE                                            |
-| `occurredAt`    | TIMESTAMP | yes      | BETWEEN, EQ, GT, GTE, IS_NOT_NULL, IS_NULL, LT, LTE, NE                      |
-| `categoryId`    | UUID      | no       | EQ, IN, NE, NOT_IN                                                           |
-| `categoryName`  | TEXT      | no       | CONTAINS, ENDS_WITH, EQ, NE, NOT_CONTAINS, STARTS_WITH                       |
-| `paymentMethod` | ENUM      | yes      | EQ, IN, IS_NOT_NULL, IS_NULL, NE, NOT_IN                                     |
-| `title`         | TEXT      | yes      | CONTAINS, ENDS_WITH, EQ, IS_NOT_NULL, IS_NULL, NE, NOT_CONTAINS, STARTS_WITH |
-| `note`          | TEXT      | yes      | CONTAINS, ENDS_WITH, EQ, IS_NOT_NULL, IS_NULL, NE, NOT_CONTAINS, STARTS_WITH |
-| `description`   | TEXT      | no       | CONTAINS, ENDS_WITH, EQ, NE, NOT_CONTAINS, STARTS_WITH                       |
-| `createdAt`     | TIMESTAMP | no       | BETWEEN, EQ, GT, GTE, LT, LTE, NE                                            |
-| `updatedAt`     | TIMESTAMP | no       | BETWEEN, EQ, GT, GTE, LT, LTE, NE                                            |
-| `externalId`    | TEXT      | yes      | CONTAINS, ENDS_WITH, EQ, IS_NOT_NULL, IS_NULL, NE, NOT_CONTAINS, STARTS_WITH |
+| Field             | Type      | Nullable | Operators                                                                    |
+| ----------------- | --------- | -------- | ---------------------------------------------------------------------------- |
+| `id`              | UUID      | no       | EQ, IN, NE, NOT_IN                                                           |
+| `type`            | ENUM      | no       | EQ, IN, NE, NOT_IN                                                           |
+| `amountMinor`     | NUMBER    | no       | BETWEEN, EQ, GT, GTE, LT, LTE, NE                                            |
+| `occurredOn`      | DATE      | no       | BETWEEN, EQ, GT, GTE, LT, LTE, NE                                            |
+| `occurredAt`      | TIMESTAMP | yes      | BETWEEN, EQ, GT, GTE, IS_NOT_NULL, IS_NULL, LT, LTE, NE                      |
+| `categoryId`      | UUID      | no       | EQ, IN, NE, NOT_IN                                                           |
+| `categoryName`    | TEXT      | no       | CONTAINS, ENDS_WITH, EQ, NE, NOT_CONTAINS, STARTS_WITH                       |
+| `paymentMethod`   | ENUM      | yes      | EQ, IN, IS_NOT_NULL, IS_NULL, NE, NOT_IN                                     |
+| `paymentMethodId` | UUID      | yes      | EQ, IN, IS_NOT_NULL, IS_NULL, NE, NOT_IN                                     |
+| `title`           | TEXT      | yes      | CONTAINS, ENDS_WITH, EQ, IS_NOT_NULL, IS_NULL, NE, NOT_CONTAINS, STARTS_WITH |
+| `note`            | TEXT      | yes      | CONTAINS, ENDS_WITH, EQ, IS_NOT_NULL, IS_NULL, NE, NOT_CONTAINS, STARTS_WITH |
+| `description`     | TEXT      | no       | CONTAINS, ENDS_WITH, EQ, NE, NOT_CONTAINS, STARTS_WITH                       |
+| `createdAt`       | TIMESTAMP | no       | BETWEEN, EQ, GT, GTE, LT, LTE, NE                                            |
+| `updatedAt`       | TIMESTAMP | no       | BETWEEN, EQ, GT, GTE, LT, LTE, NE                                            |
+| `externalId`      | TEXT      | yes      | CONTAINS, ENDS_WITH, EQ, IS_NOT_NULL, IS_NULL, NE, NOT_CONTAINS, STARTS_WITH |
 
-Enum values: `type` = `INCOME | EXPENSE`; `paymentMethod` = `CASH | CARD | BANK_TRANSFER | WALLET | OTHER`. `QueryRequestParserTest` fails when this table and the code drift.
+Enum values: `type` = `INCOME | EXPENSE`; `paymentMethod` = `CASH | CARD | BANK_TRANSFER | WALLET | OTHER`. A transaction paid with a custom method also matches `paymentMethod` by that method's kind. `QueryRequestParserTest` fails when this table and the code drift.
 
 ### Semantics you must know
 
@@ -137,6 +138,8 @@ Content-Type: application/json
       "categoryId": "5a2e…",
       "category": { "id": "5a2e…", "name": "Rent", "type": "EXPENSE" },
       "paymentMethod": null,
+      "paymentMethodId": null,
+      "paymentMethodName": null,
       "note": "monthly rent",
       "externalId": null,
       "createdAt": "2026-03-03T12:01:10.123456Z",
@@ -387,6 +390,7 @@ export type QueryField =
   | "categoryId"
   | "categoryName"
   | "paymentMethod"
+  | "paymentMethodId"
   | "title"
   | "note"
   | "description"
@@ -471,6 +475,7 @@ export const FIELD_CAPABILITIES: Record<
       ["categoryId", "UUID", false],
       ["categoryName", "TEXT", false],
       ["paymentMethod", "ENUM", true],
+      ["paymentMethodId", "UUID", true],
       ["title", "TEXT", true],
       ["note", "TEXT", true],
       ["description", "TEXT", false],
@@ -507,6 +512,8 @@ export interface TransactionItem {
   categoryId: string;
   category: { id: string; name: string; type: TransactionType };
   paymentMethod: PaymentMethod | null;
+  paymentMethodId: string | null;
+  paymentMethodName: string | null;
   note: string | null;
   externalId: string | null;
   createdAt: string;
